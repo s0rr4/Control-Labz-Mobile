@@ -93,7 +93,7 @@ export const labApi = {
     }
     return httpRequest('/api/labs/computers', { method: 'POST', body: JSON.stringify(payload) });
   },
-  updateComputer: (id, payload) => {
+  updateComputer: async (id, payload) => {
     if (DEMO_MODE) {
       const computer = demoStore.computers.find((item) => item.id === Number(id));
       if (!computer) return Promise.reject(new Error('Computadora no encontrada'));
@@ -108,6 +108,13 @@ export const labApi = {
           });
       }
       return Promise.resolve(computer);
+    }
+    if (payload.estatus) {
+      const activeAssignments = (await labApi.assignments())
+        .filter((assignment) => Number(assignment.computerId) === Number(id) && assignment.estatus === 'ASIGNADA');
+      for (const assignment of activeAssignments) {
+        await labApi.release(assignment.id, { reporteFalla: false, descripcionFalla: '' });
+      }
     }
     return httpRequest(`/api/labs/computers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
   },

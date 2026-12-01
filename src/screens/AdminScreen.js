@@ -19,7 +19,18 @@ export default function AdminScreen() {
       ]);
       const nextLaboratorios = [...new Set(computers.map((item) => item.laboratorio).filter(Boolean))]
         .sort((first, second) => first.localeCompare(second, 'es'));
-      setAssignments(nextAssignments.filter((item) => item.estatus === 'ASIGNADA'));
+      const computerById = new Map(computers.map((item) => [Number(item.id), item]));
+      const userById = new Map(nextUsers.map((item) => [Number(item.id), item]));
+      const detailedAssignments = nextAssignments.map((assignment) => ({
+        ...assignment,
+        computer: assignment.computer?.numeroInventario
+          ? assignment.computer
+          : computerById.get(Number(assignment.computerId)) || assignment.computer || null,
+        user: assignment.user?.nombre
+          ? assignment.user
+          : userById.get(Number(assignment.userId)) || assignment.user || null,
+      }));
+      setAssignments(detailedAssignments.filter((item) => item.estatus === 'ASIGNADA'));
       setUsers(nextUsers);
       setLaboratorios(nextLaboratorios);
       setComputer((current) => ({
