@@ -11,6 +11,8 @@ export default function LabsScreen() {
   const [estatus, setEstatus] = useState('');
   const [computers, setComputers] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [editForm, setEditForm] = useState({ numeroInventario: '', especificaciones: '' });
   const [materia, setMateria] = useState('');
   const [horasUso, setHorasUso] = useState('');
   const [loading, setLoading] = useState(false);
@@ -64,6 +66,63 @@ export default function LabsScreen() {
     }
   };
 
+  const editComputer = (computer) => {
+    setEditing(computer);
+    setEditForm({
+      numeroInventario: computer.numeroInventario,
+      especificaciones: computer.especificaciones,
+    });
+  };
+
+  const saveComputer = async () => {
+    const numeroInventario = editForm.numeroInventario.trim();
+    const especificaciones = editForm.especificaciones.trim();
+    if (!numeroInventario || !especificaciones) {
+      Alert.alert('Datos incompletos', 'El nombre y las especificaciones son obligatorios.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await labApi.updateComputer(editing.id, { numeroInventario, especificaciones });
+      setEditing(null);
+      Alert.alert('Actualizada', 'Computadora actualizada correctamente.');
+      await load();
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const applyComputerStatus = async (computer, estatus) => {
+    setLoading(true);
+    try {
+      await labApi.updateComputer(computer.id, { estatus });
+      Alert.alert('Estado actualizado', estatus === 'DISPONIBLE' ? 'La computadora quedó disponible.' : 'La computadora pasó a mantenimiento.');
+      await load();
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const changeComputerStatus = (computer) => {
+    const estatus = computer.estatus === 'DISPONIBLE' ? 'MANTENIMIENTO' : 'DISPONIBLE';
+    if (computer.estatus === 'OCUPADA') {
+      Alert.alert(
+        'Liberar computadora',
+        `Se cerrará la asignación activa de ${computer.numeroInventario}.`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Liberar', onPress: () => applyComputerStatus(computer, estatus) },
+        ]
+      );
+      return;
+    }
+    applyComputerStatus(computer, estatus);
+  };
+
   return (
     <View style={styles.page}>
       <Text style={styles.eyebrow}>Inventario disponible</Text>
@@ -103,13 +162,30 @@ export default function LabsScreen() {
             columnWrapperStyle={{ gap: 10 }}
             style={styles.computerList}
             contentContainerStyle={{ gap: 10, paddingTop: 14, paddingBottom: 16 }}
-            renderItem={({ item }) => (
-              <Pressable style={[styles.card, styles[item.estatus.toLowerCase()]]} onPress={() => choose(item)} disabled={item.estatus !== 'DISPONIBLE'}>
-                <Text style={styles.inventory}>{item.numeroInventario}</Text>
-                <Text style={styles.specs}>{item.especificaciones}</Text>
-                <Text style={styles.status}>{item.estatus}</Text>
-              </Pressable>
-            )}
+            renderItem={({ item }) => {
+              const content = (
+                <>
+                  <Text style={styles.inventory}>{item.numeroInventario}</Text>
+                  <Text style={styles.specs}>{item.especificaciones}</Text>
+                  <Text style={styles.status}>{item.estatus}</Text>
+                </>
+              );
+              return user?.rol === 'ADMIN' ? (
+                <View style={[styles.card, styles[item.estatus.toLowerCase()], styles.adminCard]}>
+                  {content}
+                  <View style={styles.adminActions}>
+                    <Pressable style={styles.smallButton} onPress={() => editComputer(item)}><Text style={styles.smallButtonText}>Editar</Text></Pressable>
+                    <Pressable style={styles.smallButton} onPress={() => changeComputerStatus(item)}>
+                      <Text style={styles.smallButtonText}>{item.estatus === 'DISPONIBLE' ? 'Mantenimiento' : item.estatus === 'OCUPADA' ? 'Liberar' : 'Disponible'}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable style={[styles.card, styles[item.estatus.toLowerCase()]]} onPress={() => choose(item)} disabled={item.estatus !== 'DISPONIBLE'}>
+                  {content}
+                </Pressable>
+              );
+            }}
           />
         )
       )}
@@ -123,6 +199,28 @@ export default function LabsScreen() {
             <TextInput style={styles.input} placeholder="Horas de uso" keyboardType="decimal-pad" inputMode="decimal" value={horasUso} onChangeText={(value) => setHorasUso(value.replace(/[^0-9,.]/g, ''))} />
             <Pressable style={styles.primary} onPress={assign} disabled={loading}><Text style={styles.primaryText}>{loading ? 'Procesando...' : 'Confirmar asignación'}</Text></Pressable>
             <Pressable style={styles.cancel} onPress={() => setSelected(null)}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={Boolean(editing)} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Editar computadora</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Nombre o número de inventario"
+              value={editForm.numeroInventario}
+              onChangeText={(numeroInventario) => setEditForm((current) => ({ ...current, numeroInventario }))}
+            />
+            <TextInput
+              style={[styles.input, styles.specsInput]}
+              placeholder="Especificaciones"
+              multiline
+              value={editForm.especificaciones}
+              onChangeText={(especificaciones) => setEditForm((current) => ({ ...current, especificaciones }))}
+            />
+            <Pressable style={styles.primary} onPress={saveComputer} disabled={loading}><Text style={styles.primaryText}>{loading ? 'Guardando...' : 'Guardar cambios'}</Text></Pressable>
+            <Pressable style={styles.cancel} onPress={() => setEditing(null)}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
           </View>
         </View>
       </Modal>
@@ -151,12 +249,17 @@ const styles = StyleSheet.create({
   tabCode: { color: '#475569', fontWeight: '800', fontSize: 12, marginBottom: 2 },
   tabText: { color: '#475569', fontWeight: '700', fontSize: 11, width: '100%', textAlign: 'center' }, tabTextActive: { color: '#fff' },
   card: { flex: 1, minHeight: 145, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderTopWidth: 4, borderColor: '#D8E0EA', padding: 12, marginBottom: 10 },
+  adminCard: { justifyContent: 'space-between' },
   disponible: { borderTopColor: '#16A34A' }, ocupada: { borderTopColor: '#DC2626' }, mantenimiento: { borderTopColor: '#EAB308' },
   inventory: { fontWeight: '800', marginBottom: 8 }, specs: { color: '#64748B', flex: 1, fontSize: 12 }, status: { fontWeight: '800', fontSize: 11 },
+  adminActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  smallButton: { backgroundColor: '#DBEAFE', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 7 },
+  smallButtonText: { color: '#1D4ED8', fontWeight: '700', fontSize: 11 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,.5)', justifyContent: 'center', padding: 20 },
   modal: { backgroundColor: '#fff', borderRadius: 12, padding: 20, gap: 10 },
   modalTitle: { fontSize: 20, fontWeight: '800' }, modalInfo: { color: '#64748B' },
   input: { borderWidth: 1, borderColor: '#D8E0EA', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11 },
+  specsInput: { minHeight: 88, textAlignVertical: 'top' },
   primary: { backgroundColor: '#DC2626', borderRadius: 8, height: 48, alignItems: 'center', justifyContent: 'center' }, primaryText: { color: '#fff', fontWeight: '800' },
   cancel: { height: 42, alignItems: 'center', justifyContent: 'center' }, cancelText: { color: '#64748B', fontWeight: '700' },
 });

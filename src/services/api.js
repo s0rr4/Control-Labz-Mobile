@@ -93,6 +93,24 @@ export const labApi = {
     }
     return httpRequest('/api/labs/computers', { method: 'POST', body: JSON.stringify(payload) });
   },
+  updateComputer: (id, payload) => {
+    if (DEMO_MODE) {
+      const computer = demoStore.computers.find((item) => item.id === Number(id));
+      if (!computer) return Promise.reject(new Error('Computadora no encontrada'));
+      Object.assign(computer, payload);
+      if (payload.estatus) {
+        demoStore.assignments
+          .filter((assignment) => assignment.computerId === computer.id && assignment.estatus === 'ASIGNADA')
+          .forEach((assignment) => {
+            assignment.estatus = 'LIBERADA';
+            assignment.reporteFalla = false;
+            assignment.descripcionFalla = '';
+          });
+      }
+      return Promise.resolve(computer);
+    }
+    return httpRequest(`/api/labs/computers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  },
   createEquipment: (payload) => DEMO_MODE
     ? Promise.resolve({ id: Date.now(), estatus: 'DISPONIBLE', ...payload })
     : httpRequest('/api/labs/equipment', { method: 'POST', body: JSON.stringify(payload) }),
