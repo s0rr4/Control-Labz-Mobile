@@ -1,0 +1,24 @@
+{
+  "nombre": "equipo-c2",
+  "proyectos": [
+    "C"
+  ],
+  "created": true,
+  "credenciales": [
+    {
+      "rol": "ADMIN",
+      "email": "admin@equipo-c2.utr",
+      "password": "Utr-SUtEg8Q"
+    },
+    {
+      "rol": "USER",
+      "email": "alumno@equipo-c2.utr",
+      "password": "Utr-SBJoD7M"
+    }
+  ],
+  "token": "utr-idgs9-equipo-c2-3730ddaef71af73dc54ff8d9",
+  "datos": {
+    "computadoras": 24,
+    "perifericos": 6
+  }
+}
